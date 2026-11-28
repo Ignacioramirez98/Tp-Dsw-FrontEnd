@@ -64,6 +64,24 @@ describe('authInterceptor', () => {
     expect(notificaciones.info).toHaveBeenCalledWith('Tu sesión venció. Volvé a iniciar sesión.');
   });
 
+  it('401 porque la cuenta fue desactivada: cierra la sesión y explica el motivo', () => {
+    configurar('jwt-vigente');
+
+    fallar(`${environment.apiUrl}/ventas`, 401, { message: 'Tu usuario fue desactivado.', codigo: 'usuario_desactivado' });
+
+    expect(auth.logout).toHaveBeenCalled();
+    expect(navegar).toHaveBeenCalledWith(['/login']);
+    expect(notificaciones.info).toHaveBeenCalledWith('Tu usuario fue desactivado. Consultá con el administrador.');
+  });
+
+  it('401 porque cambió el rol: pide volver a iniciar sesión', () => {
+    configurar('jwt-vigente');
+
+    fallar(`${environment.apiUrl}/ventas`, 401, { codigo: 'sesion_desactualizada' });
+
+    expect(notificaciones.info).toHaveBeenCalledWith('Cambiaron los permisos de tu usuario. Iniciá sesión de nuevo.');
+  });
+
   it('401 en el propio login no cierra sesión (es una clave incorrecta)', () => {
     configurar('jwt-viejo');
 

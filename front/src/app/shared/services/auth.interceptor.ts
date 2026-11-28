@@ -29,7 +29,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       if (error.status === 401 && token && !esLogin) {
         authService.logout();
         router.navigate(['/login']);
-        notificaciones.info('Tu sesión venció. Volvé a iniciar sesión.');
+        notificaciones.info(motivoDeCierre(error));
       }
 
       // Solo se avisa lo transversal (sesión y permisos); el resto lo muestra cada pantalla con su propio texto
@@ -41,3 +41,16 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     })
   );
 };
+
+/**
+ * Por qué se cerró la sesión. El back manda un código cuando el token sigue vigente pero la cuenta
+ * cambió (desactivada, eliminada o con otro rol); sin código, el token venció o es inválido.
+ */
+export function motivoDeCierre(error: HttpErrorResponse): string {
+  switch (error.error?.codigo) {
+    case 'usuario_desactivado': return 'Tu usuario fue desactivado. Consultá con el administrador.';
+    case 'usuario_inexistente': return 'Tu usuario ya no existe. Iniciá sesión con otra cuenta.';
+    case 'sesion_desactualizada': return 'Cambiaron los permisos de tu usuario. Iniciá sesión de nuevo.';
+    default: return 'Tu sesión venció. Volvé a iniciar sesión.';
+  }
+}
