@@ -4,6 +4,7 @@ import { FacturasService } from '../../factura.service';
 import { Factura, FiltrosFactura } from '../../../../shared/models/factura.model';
 import { ListadoBase } from '../../../../shared/ui/listado-base';
 import { AuthService } from '../../../../shared/services/auth.service';
+import { ConsultaListado } from '../../../../shared/models/listado.model';
 
 /**
  * Listado de facturas. Lo usan el personal ("Facturas") y el cliente ("Mis facturas":
@@ -34,8 +35,7 @@ export class FacturasListComponent extends ListadoBase<Factura> {
     const { desde, hasta } = this.filtros;
     this.errorFechas = desde && hasta && desde > hasta ? 'La fecha "desde" no puede ser posterior a "hasta".' : '';
     if (this.errorFechas) return;
-    this.pagina = 1;
-    this.recargar();
+    this.irAPrimeraPagina();
   }
 
   limpiarFiltros(buscador: HTMLInputElement, desde: HTMLInputElement, hasta: HTMLInputElement): void {
@@ -43,14 +43,10 @@ export class FacturasListComponent extends ListadoBase<Factura> {
     this.busqueda = '';
     this.errorFechas = '';
     this.filtros = { desde: '', hasta: '' };
-    this.pagina = 1;
-    this.recargar();
+    this.irAPrimeraPagina();
   }
 
-  protected cargar$() { return this.facturas.getFacturas(this.filtros); }
+  protected cargar$(consulta: ConsultaListado) { return this.facturas.listar(consulta, this.filtros); }
   protected eliminar$(): Observable<never> { return throwError(() => new Error('Las facturas no se eliminan')); }
-  protected textoBuscable(f: Factura) {
-    return `${f.numero} ${f.receptor?.nombre ?? ''} ${f.receptor?.razonSocial ?? ''} ${f.receptor?.dni ?? ''}`;
-  }
   protected descripcion(f: Factura) { return `la factura ${f.numero}`; }
 }

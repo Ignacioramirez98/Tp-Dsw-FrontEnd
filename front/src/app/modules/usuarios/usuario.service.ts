@@ -3,6 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { DatosUsuario, Usuario } from '../../shared/models/usuario.model';
 import { environment } from '../../../environments/environment';
+import { ConsultaListado, Listado } from '../../shared/models/listado.model';
+import { parametrosDeListado } from '../../shared/utils/parametros';
 
 /** Gestión de cuentas de acceso (solo admin). */
 @Injectable({ providedIn: 'root' })
@@ -10,6 +12,11 @@ export class UsuariosService {
   private readonly apiUrl = `${environment.apiUrl}/usuarios`;
 
   constructor(private http: HttpClient) {}
+
+  /** Una página del listado (la búsqueda y la paginación las resuelve el backend). */
+  listar(consulta: ConsultaListado): Observable<Listado<Usuario>> {
+    return this.http.get<Listado<Usuario>>(this.apiUrl, { params: parametrosDeListado(consulta) });
+  }
 
   getUsuarios(): Observable<{ data: Usuario[] }> {
     return this.http.get<{ data: Usuario[] }>(this.apiUrl);

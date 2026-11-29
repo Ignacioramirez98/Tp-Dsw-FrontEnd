@@ -4,6 +4,7 @@ import { EstadoVenta, FiltrosVenta, Venta } from '../../../../shared/models/vent
 import { ListadoBase } from '../../../../shared/ui/listado-base';
 import { AuthService } from '../../../../shared/services/auth.service';
 import { totalVenta } from '../../../../shared/utils/venta';
+import { ConsultaListado } from '../../../../shared/models/listado.model';
 
 /**
  * Listado de ventas. Lo usan el personal ("Ventas") y el cliente ("Mis compras":
@@ -41,8 +42,7 @@ export class VentasListComponent extends ListadoBase<Venta> {
 
   filtrarPorEstado(estado: string): void {
     this.filtros = { ...this.filtros, estado };
-    this.pagina = 1;
-    this.recargar();
+    this.irAPrimeraPagina();
   }
 
   /** Rango de fechas del pedido. Se valida acá para no pedir un rango invertido. */
@@ -51,8 +51,7 @@ export class VentasListComponent extends ListadoBase<Venta> {
     const { desde, hasta } = this.filtros;
     this.errorFechas = desde && hasta && desde > hasta ? 'La fecha "desde" no puede ser posterior a "hasta".' : '';
     if (this.errorFechas) return;
-    this.pagina = 1;
-    this.recargar();
+    this.irAPrimeraPagina();
   }
 
   limpiarFiltros(buscador: HTMLInputElement, desde: HTMLInputElement, hasta: HTMLInputElement): void {
@@ -60,8 +59,7 @@ export class VentasListComponent extends ListadoBase<Venta> {
     this.busqueda = '';
     this.errorFechas = '';
     this.filtros = { estado: '', desde: '', hasta: '' };
-    this.pagina = 1;
-    this.recargar();
+    this.irAPrimeraPagina();
   }
 
   /** Solo se pueden borrar pedidos pendientes o ventas canceladas (las demás movieron stock). */
@@ -73,11 +71,7 @@ export class VentasListComponent extends ListadoBase<Venta> {
     return v.cliente ? `${v.cliente.nombre} ${v.cliente.apellido}` : 'Cliente eliminado';
   }
 
-  protected cargar$() { return this.ventas.getVentas(this.filtros); }
+  protected cargar$(consulta: ConsultaListado) { return this.ventas.listar(consulta, this.filtros); }
   protected eliminar$(id: string) { return this.ventas.deleteVenta(id); }
-  protected textoBuscable(v: Venta) {
-    const productos = (v.items ?? []).map((i) => i.producto?.nombre).join(' ');
-    return `${this.nombreCliente(v)} ${v.cliente?.razon_social ?? ''} ${v.vendedor?.nombre ?? ''} ${v.vendedor?.apellido ?? ''} ${productos}`;
-  }
   protected descripcion(v: Venta) { return `la venta de ${this.nombreCliente(v)}`; }
 }

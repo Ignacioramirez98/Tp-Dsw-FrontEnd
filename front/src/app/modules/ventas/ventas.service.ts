@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 import { Factura } from '../../shared/models/factura.model';
 import { FiltrosVenta, RespuestaVenta, Venta, VentaPayload } from '../../shared/models/venta.model';
 import { environment } from '../../../environments/environment';
+import { ConsultaListado, Listado } from '../../shared/models/listado.model';
+import { parametrosDeListado } from '../../shared/utils/parametros';
 
 @Injectable({
   providedIn: 'root'
@@ -12,6 +14,11 @@ export class VentasService {
   private apiUrl = `${environment.apiUrl}/ventas`;
 
   constructor(private http: HttpClient) {}
+
+  /** Una página del listado (la búsqueda y la paginación las resuelve el backend). */
+  listar(consulta: ConsultaListado, filtros: FiltrosVenta = {}): Observable<Listado<Venta>> {
+    return this.http.get<Listado<Venta>>(this.apiUrl, { params: parametrosDeListado(consulta, filtros) });
+  }
 
   /** Lista de ventas (la más nueva primero). Los filtros los resuelve el backend. */
   getVentas(filtros: FiltrosVenta = {}): Observable<{ data: Venta[] }> {

@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
 import { RouterModule, provideRouter } from '@angular/router';
@@ -24,8 +24,8 @@ describe('FacturasListComponent', () => {
   }) as Factura;
 
   function montar(rol: string, respuesta = of({ data: [factura('0001-00000002', 'Juan Pérez'), factura('0001-00000001', 'Ana Gómez')] })) {
-    facturas = jasmine.createSpyObj<FacturasService>('FacturasService', ['getFacturas']);
-    facturas.getFacturas.and.returnValue(respuesta);
+    facturas = jasmine.createSpyObj<FacturasService>('FacturasService', ['listar']);
+    facturas.listar.and.returnValue(respuesta);
     TestBed.configureTestingModule({
       declarations: [FacturasListComponent],
       imports: [RouterModule, PageHeaderComponent, PaginadorComponent],
@@ -70,28 +70,27 @@ describe('FacturasListComponent', () => {
     expect(enlace.getAttribute('aria-label')).toBe('Ver la factura 0001-00000002');
   });
 
-  it('busca por número, cliente, razón social o DNI', () => {
+  it('pide la primera página al backend y le pasa lo que se escribe en el buscador', fakeAsync(() => {
     montar('admin');
+    expect(facturas.listar).toHaveBeenCalledWith({ pagina: 1, porPagina: 10, busqueda: undefined }, { desde: '', hasta: '' });
 
+    componente.cambiarPagina(2);
     componente.buscar('gómez');
-    expect(componente.visibles.map((f) => f.numero)).toEqual(['0001-00000001']);
-    componente.buscar('esperanza');
-    expect(componente.visibles.length).toBe(2);
-    componente.buscar('00000002');
-    expect(componente.visibles.map((f) => f.numero)).toEqual(['0001-00000002']);
-  });
+    tick(300); // espera a que el usuario deje de escribir
+    expect(facturas.listar).toHaveBeenCalledWith({ pagina: 1, porPagina: 10, busqueda: 'gómez' }, { desde: '', hasta: '' });
+  }));
 
   it('filtra por fecha de emisión en el backend y no pide un rango invertido', () => {
     montar('admin');
-    facturas.getFacturas.calls.reset();
+    facturas.listar.calls.reset();
 
     componente.filtrarPorFecha('desde', '2026-11-01');
-    expect(facturas.getFacturas).toHaveBeenCalledWith({ desde: '2026-11-01', hasta: '' });
+    expect(facturas.listar).toHaveBeenCalledWith(jasmine.objectContaining({ pagina: 1 }), { desde: '2026-11-01', hasta: '' });
 
-    facturas.getFacturas.calls.reset();
+    facturas.listar.calls.reset();
     componente.filtrarPorFecha('hasta', '2026-10-01');
     expect(componente.errorFechas).toContain('no puede ser posterior');
-    expect(facturas.getFacturas).not.toHaveBeenCalled();
+    expect(facturas.listar).not.toHaveBeenCalled();
   });
 
   it('avisa cuando todavía no hay facturas', () => {
@@ -107,7 +106,7 @@ describe('FacturasListComponent', () => {
     montar('admin', throwError(() => ({ status: 500 })));
     expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
 
-    facturas.getFacturas.and.returnValue(of({ data: [factura('0001-00000001', 'Ana Gómez')] }));
+    facturas.listar.and.returnValue(of({ data: [factura('0001-00000001', 'Ana Gómez')] }));
     componente.recargar();
     fixture.detectChanges();
     expect(filas().length).toBe(1);

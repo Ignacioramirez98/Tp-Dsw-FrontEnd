@@ -3,6 +3,7 @@ import { ProductosService } from '../../producto.service';
 import { Producto } from '../../../../shared/models/producto.model';
 import { ListadoBase } from '../../../../shared/ui/listado-base';
 import { urlImagen } from '../../../../shared/utils/imagen';
+import { ConsultaListado } from '../../../../shared/models/listado.model';
 
 @Component({
   selector: 'app-productos-list',
@@ -14,8 +15,7 @@ export class ProductosListComponent extends ListadoBase<Producto> {
   protected readonly recurso = 'productos';
   readonly urlImagen = urlImagen;
 
-  protected cargar$() { return this.servicio.getProductos(); }
+  protected cargar$(consulta: ConsultaListado) { return this.servicio.listar(consulta); }
   protected eliminar$(id: string) { return this.servicio.deleteProducto(id); }
-  protected textoBuscable(p: Producto) { return `${p.nombre} ${p.descripcion}`; }
   protected descripcion(p: Producto) { return `el producto ${p.nombre}`; }
 }
