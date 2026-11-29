@@ -3,6 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Vendedor } from '../../shared/models/vendedor.model';
 import { environment } from '../../../environments/environment';
+import { ConsultaListado, Listado } from '../../shared/models/listado.model';
+import { parametrosDeListado } from '../../shared/utils/parametros';
 
 @Injectable({
   providedIn: 'root'
@@ -13,6 +15,11 @@ export class VendedoresService {
   constructor(private http: HttpClient) {}
 
   // Obtener todos los vendedores desde la API
+  /** Una página del listado (la búsqueda y la paginación las resuelve el backend). */
+  listar(consulta: ConsultaListado): Observable<Listado<Vendedor>> {
+    return this.http.get<Listado<Vendedor>>(this.apiUrl, { params: parametrosDeListado(consulta) });
+  }
+
   getVendedores(): Observable<{ data: Vendedor[] }> {
     return this.http.get<{ data: Vendedor[] }>(this.apiUrl);
   }

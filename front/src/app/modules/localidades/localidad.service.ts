@@ -3,6 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Localidad } from '../../shared/models/localidad.model';
 import { environment } from '../../../environments/environment';
+import { ConsultaListado, Listado } from '../../shared/models/listado.model';
+import { parametrosDeListado } from '../../shared/utils/parametros';
 
 @Injectable({
   providedIn: 'root'
@@ -11,6 +13,11 @@ export class LocalidadesService {
   private apiUrl = `${environment.apiUrl}/localidades`;
 
   constructor(private http: HttpClient) {}
+
+  /** Una página del listado (la búsqueda y la paginación las resuelve el backend). */
+  listar(consulta: ConsultaListado): Observable<Listado<Localidad>> {
+    return this.http.get<Listado<Localidad>>(this.apiUrl, { params: parametrosDeListado(consulta) });
+  }
 
   // Obtener todas las localidades desde la API
   getLocalidades(): Observable<{ data: Localidad[] }> {

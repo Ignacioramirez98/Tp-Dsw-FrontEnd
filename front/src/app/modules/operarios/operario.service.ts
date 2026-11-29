@@ -3,6 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Operario } from '../../shared/models/operario.model';
 import { environment } from '../../../environments/environment';
+import { ConsultaListado, Listado } from '../../shared/models/listado.model';
+import { parametrosDeListado } from '../../shared/utils/parametros';
 
 @Injectable({
   providedIn: 'root'
@@ -13,6 +15,11 @@ export class OperariosService {
   constructor(private http: HttpClient) {}
 
   // Obtener todos los operarios desde la API
+  /** Una página del listado (la búsqueda y la paginación las resuelve el backend). */
+  listar(consulta: ConsultaListado): Observable<Listado<Operario>> {
+    return this.http.get<Listado<Operario>>(this.apiUrl, { params: parametrosDeListado(consulta) });
+  }
+
   getOperarios(): Observable<{ data: Operario[] }> {
     return this.http.get<{ data: Operario[] }>(this.apiUrl);
   }

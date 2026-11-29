@@ -4,12 +4,21 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { FiltrosSolicitud, SolicitudPayload, SolicitudServicio } from '../../shared/models/solicitud-servicio.model';
 import { environment } from '../../../environments/environment';
+import { ConsultaListado, Listado } from '../../shared/models/listado.model';
+import { parametrosDeListado } from '../../shared/utils/parametros';
 
 /** Acceso a /solicitudes-servicio (CUU Solicitar Servicio). El token lo agrega el interceptor. */
 @Injectable({ providedIn: 'root' })
 export class SolicitudesService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/solicitudes-servicio`;
+
+  /** Una página del listado (la búsqueda y la paginación las resuelve el backend). */
+  listar(consulta: ConsultaListado, filtros: FiltrosSolicitud = {}): Observable<Listado<SolicitudServicio>> {
+    return this.http.get<Listado<unknown>>(this.apiUrl, { params: parametrosDeListado(consulta, filtros) }).pipe(
+      map((r) => ({ ...r, data: (r.data ?? []).map((s) => this.normalizar(s)) })),
+    );
+  }
 
   /** Lista de solicitudes (la más nueva primero). Cada rol recibe solo las suyas; los filtros los resuelve el backend. */
   getSolicitudes(filtros: FiltrosSolicitud = {}): Observable<{ data: SolicitudServicio[] }> {

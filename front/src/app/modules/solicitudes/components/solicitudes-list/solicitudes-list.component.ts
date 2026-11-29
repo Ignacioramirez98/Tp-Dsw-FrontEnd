@@ -4,6 +4,7 @@ import { SolicitudesService } from '../../solicitud.service';
 import { EstadoSolicitud, FiltrosSolicitud, SolicitudServicio } from '../../../../shared/models/solicitud-servicio.model';
 import { ListadoBase } from '../../../../shared/ui/listado-base';
 import { AuthService } from '../../../../shared/services/auth.service';
+import { ConsultaListado } from '../../../../shared/models/listado.model';
 
 /**
  * Listado de solicitudes de servicio. Lo usan el cliente ("Mis solicitudes") y el personal:
@@ -37,16 +38,14 @@ export class SolicitudesListComponent extends ListadoBase<SolicitudServicio> {
 
   filtrarPorEstado(estado: string): void {
     this.filtros = { ...this.filtros, estado };
-    this.pagina = 1;
-    this.recargar();
+    this.irAPrimeraPagina();
   }
 
   limpiarFiltros(buscador: HTMLInputElement): void {
     buscador.value = '';
     this.busqueda = '';
     this.filtros = { estado: '' };
-    this.pagina = 1;
-    this.recargar();
+    this.irAPrimeraPagina();
   }
 
   nombreCliente(s: SolicitudServicio): string {
@@ -62,11 +61,8 @@ export class SolicitudesListComponent extends ListadoBase<SolicitudServicio> {
     return s.estado === 'finalizada' && s.importeFinal != null ? s.importeFinal : s.importeEstimado;
   }
 
-  protected cargar$() { return this.solicitudes.getSolicitudes(this.filtros); }
+  protected cargar$(consulta: ConsultaListado) { return this.solicitudes.listar(consulta, this.filtros); }
   // Las solicitudes no se eliminan: se cancelan desde el detalle
   protected eliminar$(_id: string) { return EMPTY; }
-  protected textoBuscable(s: SolicitudServicio) {
-    return `${s.servicio?.descripcion ?? ''} ${this.nombreCliente(s)} ${this.nombreOperario(s)}`;
-  }
   protected descripcion(s: SolicitudServicio) { return `la solicitud de "${s.servicio?.descripcion ?? 'servicio'}"`; }
 }

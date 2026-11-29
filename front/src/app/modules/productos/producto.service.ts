@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Producto } from '../../shared/models/producto.model.js';
 import { environment } from '../../../environments/environment';
+import { ConsultaListado, Listado } from '../../shared/models/listado.model';
+import { parametrosDeListado } from '../../shared/utils/parametros';
 
 @Injectable({
   providedIn: 'root'
@@ -12,6 +14,13 @@ export class ProductosService {
   private apiUrl = `${environment.apiUrl}/productos`; // URL de tu API
 
   constructor(private http: HttpClient) {}
+
+  /** Una página del listado (la búsqueda y la paginación las resuelve el backend). */
+  listar(consulta: ConsultaListado): Observable<Listado<Producto>> {
+    return this.http.get<Listado<unknown>>(this.apiUrl, { params: parametrosDeListado(consulta) }).pipe(
+      map((r) => ({ ...r, data: (r.data ?? []).map((item) => this.normalizarProducto(item)) })),
+    );
+  }
 
   // Obtener todos los productos desde la API
   getProductos(): Observable<{ data: Producto[] }> {
