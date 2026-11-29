@@ -159,4 +159,29 @@ describe('LoginComponent', () => {
 
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/vendedor-dashboard']);
   });
+
+  it('la contraseña arranca oculta y el ojito la muestra y la vuelve a ocultar', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    const campo = el.querySelector<HTMLInputElement>('#contraseña')!;
+    const boton = () => el.querySelector<HTMLButtonElement>('button[aria-pressed]')!;
+
+    expect(campo.type).toBe('password');
+    expect(boton().getAttribute('aria-label')).toBe('Mostrar clave');
+
+    boton().click();
+    fixture.detectChanges();
+    expect(campo.type).toBe('text');
+    expect(boton().getAttribute('aria-label')).toBe('Ocultar clave');
+    expect(boton().getAttribute('aria-pressed')).toBe('true');
+
+    boton().click();
+    fixture.detectChanges();
+    expect(campo.type).toBe('password');
+  });
+
+  it('el ojito no envía el formulario', () => {
+    const boton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-pressed]')!;
+    boton.click();
+    expect(authServiceSpy.login).not.toHaveBeenCalled();
+  });
 });
