@@ -21,6 +21,8 @@ export class LoginComponent {
   errorMessage: string = '';
   /** Mientras espera la respuesta, el botón queda deshabilitado para no enviar dos veces. */
   enviando = false;
+  /** Muestra la contraseña en texto plano mientras se escribe (el "ojito"). */
+  verContrasena = false;
 
   constructor(private authService: AuthService, private router: Router) { }
 
@@ -37,6 +39,10 @@ export class LoginComponent {
     } catch {
       return null;
     }
+  }
+
+  alternarContrasena(): void {
+    this.verContrasena = !this.verContrasena;
   }
 
   onLogin(): void {
