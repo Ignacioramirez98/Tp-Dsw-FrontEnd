@@ -47,12 +47,19 @@ export class CarritoService {
   /**
    * Actualiza precio y stock con los productos recién traídos del back (lo guardado puede estar viejo).
    * Quita los que ya no existen y recorta cantidades al stock. Devuelve true si cambió algo.
+   *
+   * Con `soloLosRecibidos` (el catálogo trae una sola página), los productos del pedido que no vinieron
+   * en la lista se dejan como están: no se sabe si existen, solo que no están en esta página.
    */
-  actualizarProductos(productos: Producto[]): boolean {
+  actualizarProductos(productos: Producto[], { soloLosRecibidos = false } = {}): boolean {
     let cambio = false;
     const actualizados: ItemCarrito[] = [];
     for (const item of this._items()) {
       const producto = productos.find((p) => p._id === item.producto._id);
+      if (!producto && soloLosRecibidos) {
+        actualizados.push(item);
+        continue;
+      }
       const cantidad = Math.min(item.cantidad, producto?.stock ?? 0);
       if (!producto || cantidad !== item.cantidad || producto.importe_venta !== item.producto.importe_venta) cambio = true;
       if (producto && cantidad > 0) actualizados.push({ producto, cantidad });

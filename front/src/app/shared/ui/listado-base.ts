@@ -1,22 +1,30 @@
 import { Directive, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, Subject, catchError, map, of, switchMap } from 'rxjs';
+import { Observable, Subject, catchError, debounceTime, map, of, switchMap } from 'rxjs';
 import { ConfirmacionService } from './confirmacion.service';
 import { NotificacionService } from './notificacion.service';
 import { mensajeDeErrorHttp } from '../utils/errores';
+import { ConsultaListado, Listado } from '../models/listado.model';
 
 /**
  * Comportamiento común de las pantallas de listado (patrón Template Method):
  * cargar, buscar por texto, paginar y eliminar con confirmación.
- * Cada listado concreto solo define cómo cargar, cómo eliminar y qué texto buscar.
+ *
+ * La búsqueda y la paginación las resuelve el backend: se pide solo la página que se muestra
+ * (`?pagina=2&porPagina=10&busqueda=...`) y la respuesta trae el total. Así la pantalla no
+ * descarga todos los registros, por muchos que haya.
+ *
+ * Cada listado concreto solo define cómo pedir una página, cómo eliminar y cómo nombrar un registro.
  */
 @Directive()
 export abstract class ListadoBase<T extends { _id: string }> implements OnInit {
   protected readonly confirmacion = inject(ConfirmacionService);
   protected readonly notificaciones = inject(NotificacionService);
 
+  /** Registros de la página actual (tal como los devolvió el backend). */
   items: T[] = [];
+  /** Lo que muestra la tabla: la página actual. */
   visibles: T[] = [];
   cargando = true;
   error = '';
@@ -24,17 +32,19 @@ export abstract class ListadoBase<T extends { _id: string }> implements OnInit {
   pagina = 1;
   readonly porPagina = 10;
   totalPaginas = 1;
+  /** Cuántos registros coinciden con la búsqueda y los filtros (en todas las páginas). */
+  totalRegistros = 0;
   eliminandoId: string | null = null;
 
   /** Cada pedido de recarga cancela el anterior: una respuesta vieja nunca pisa a la nueva. */
   private readonly recarga$ = new Subject<void>();
+  /** Lo que se escribe en el buscador: se espera a que el usuario deje de tipear para pedir. */
+  private readonly busqueda$ = new Subject<string>();
 
-  /** Pide los registros al backend. */
-  protected abstract cargar$(): Observable<{ data: T[] }>;
+  /** Pide una página al backend (con los filtros propios de cada listado). */
+  protected abstract cargar$(consulta: ConsultaListado): Observable<Listado<T>>;
   /** Elimina un registro en el backend. */
   protected abstract eliminar$(id: string): Observable<unknown>;
-  /** Texto donde se busca (nombre, DNI, etc.). */
-  protected abstract textoBuscable(item: T): string;
   /** Cómo se nombra el registro en los mensajes, ej. "el cliente Juan Pérez". */
   protected abstract descripcion(item: T): string;
   /** Nombre del recurso en plural para los mensajes, ej. "clientes". */
@@ -43,10 +53,10 @@ export abstract class ListadoBase<T extends { _id: string }> implements OnInit {
   constructor() {
     this.recarga$
       .pipe(
-        // switchMap descarta el pedido anterior si llega otra recarga (ej. el usuario cambia de filtro rápido).
+        // switchMap descarta el pedido anterior si llega otra recarga (ej. el usuario cambia de página rápido).
         // El error se captura adentro para que un fallo no corte las recargas siguientes.
         switchMap(() =>
-          this.cargar$().pipe(
+          this.cargar$(this.consulta()).pipe(
             map((respuesta) => ({ respuesta, fallo: null as HttpErrorResponse | null })),
             catchError((fallo: HttpErrorResponse) => of({ respuesta: null, fallo })),
           ),
@@ -54,22 +64,25 @@ export abstract class ListadoBase<T extends { _id: string }> implements OnInit {
         takeUntilDestroyed(),
       )
       .subscribe(({ respuesta, fallo }) => {
-        this.cargando = false;
         if (respuesta) {
-          this.items = respuesta.data ?? [];
-          this.aplicarFiltro();
+          this.mostrar(respuesta);
           return;
         }
-        this.items = [];
-        this.aplicarFiltro();
+        this.cargando = false;
+        this.mostrar({ data: [] });
         this.error = mensajeDeErrorHttp(fallo, `No se pudo cargar el listado de ${this.recurso}.`);
       });
+
+    this.busqueda$
+      .pipe(debounceTime(300), takeUntilDestroyed())
+      .subscribe(() => this.irAPrimeraPagina());
   }
 
   ngOnInit(): void {
     this.recargar();
   }
 
+  /** Vuelve a pedir la página actual (también lo usa el botón Reintentar). */
   recargar(): void {
     this.cargando = true;
     this.error = '';
@@ -79,18 +92,18 @@ export abstract class ListadoBase<T extends { _id: string }> implements OnInit {
   /** Se llama al escribir en el buscador. */
   buscar(texto: string): void {
     this.busqueda = texto;
-    this.pagina = 1;
-    this.aplicarFiltro();
+    this.busqueda$.next(texto.trim());
   }
 
   cambiarPagina(pagina: number): void {
     this.pagina = pagina;
-    this.aplicarFiltro();
+    this.recargar();
   }
 
-  get filtrados(): T[] {
-    const termino = this.normalizar(this.busqueda);
-    return termino ? this.items.filter((item) => this.normalizar(this.textoBuscable(item)).includes(termino)) : this.items;
+  /** Para los filtros propios de cada listado (estado, fechas...): cambian el resultado, se vuelve a la página 1. */
+  protected irAPrimeraPagina(): void {
+    this.pagina = 1;
+    this.recargar();
   }
 
   confirmarEliminar(item: T): void {
@@ -107,9 +120,11 @@ export abstract class ListadoBase<T extends { _id: string }> implements OnInit {
         this.eliminar$(item._id).subscribe({
           next: () => {
             this.eliminandoId = null;
+            // Se saca de la vista enseguida y se vuelve a pedir la página: así entra el siguiente registro y se actualiza el total
             this.items = this.items.filter((i) => i._id !== item._id);
-            this.aplicarFiltro();
+            this.actualizarVista();
             this.notificaciones.exito(`Se eliminó ${this.descripcion(item)}.`);
+            this.recargar();
           },
           error: (err: HttpErrorResponse) => {
             this.eliminandoId = null;
@@ -123,15 +138,27 @@ export abstract class ListadoBase<T extends { _id: string }> implements OnInit {
       });
   }
 
-  protected aplicarFiltro(): void {
-    const lista = this.filtrados;
-    this.totalPaginas = Math.max(1, Math.ceil(lista.length / this.porPagina));
-    this.pagina = Math.min(this.pagina, this.totalPaginas);
-    const inicio = (this.pagina - 1) * this.porPagina;
-    this.visibles = lista.slice(inicio, inicio + this.porPagina);
+  /** Refleja en la tabla un cambio hecho en `items` (ej. una fila que se activó). */
+  protected actualizarVista(): void {
+    this.visibles = this.items;
   }
 
-  private normalizar(texto: string): string {
-    return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  private consulta(): ConsultaListado {
+    return { pagina: this.pagina, porPagina: this.porPagina, busqueda: this.busqueda.trim() || undefined };
+  }
+
+  private mostrar(respuesta: Listado<T>): void {
+    const paginacion = respuesta.paginacion;
+    // Si la página quedó vacía (ej. se borró el último de la última página), se pasa a la anterior
+    if (paginacion && respuesta.data.length === 0 && this.pagina > 1 && paginacion.total > 0) {
+      this.pagina = paginacion.totalPaginas;
+      this.recarga$.next();
+      return;
+    }
+    this.cargando = false;
+    this.items = respuesta.data ?? [];
+    this.totalRegistros = paginacion?.total ?? this.items.length;
+    this.totalPaginas = paginacion?.totalPaginas ?? 1;
+    this.actualizarVista();
   }
 }

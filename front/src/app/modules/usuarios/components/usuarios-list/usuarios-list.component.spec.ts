@@ -3,9 +3,6 @@ import { RouterModule, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { UsuariosListComponent } from './usuarios-list.component';
 import { UsuariosService } from '../../usuario.service';
-import { ClientesService } from '../../../clientes/cliente.service';
-import { VendedoresService } from '../../../vendedores/vendedor.service';
-import { OperariosService } from '../../../operarios/operario.service';
 import { AuthService } from '../../../../shared/services/auth.service';
 import { ConfirmacionService } from '../../../../shared/ui/confirmacion.service';
 import { NotificacionService } from '../../../../shared/ui/notificacion.service';
@@ -22,19 +19,19 @@ describe('UsuariosListComponent', () => {
 
   const cuentas = [
     { _id: 'u-admin', usuario: 'admin', rol: 'admin', activo: true, clienteId: null, vendedorId: null, operarioId: null },
-    { _id: 'u-ana', usuario: 'ana', rol: 'vendedor', activo: true, clienteId: null, vendedorId: 'v1', operarioId: null },
+    { _id: 'u-ana', usuario: 'ana', rol: 'vendedor', activo: true, clienteId: null, vendedorId: 'v1', operarioId: null, perfil: 'Gómez, Ana' },
     { _id: 'u-sin', usuario: 'suelto', rol: 'cliente', activo: false, clienteId: null, vendedorId: null, operarioId: null },
   ];
 
-  function montar(opciones: { fallanPersonas?: boolean } = {}): void {
-    usuarios = jasmine.createSpyObj<UsuariosService>('UsuariosService', ['getUsuarios', 'activar', 'desactivar', 'eliminar']);
-    usuarios.getUsuarios.and.returnValue(of({ data: cuentas as any }));
+  function montar(opciones: { sinNombrePerfil?: boolean } = {}): void {
+    const data = opciones.sinNombrePerfil ? cuentas.map((c) => ({ ...c, perfil: null })) : cuentas;
+    usuarios = jasmine.createSpyObj<UsuariosService>('UsuariosService', ['listar', 'activar', 'desactivar', 'eliminar']);
+    usuarios.listar.and.returnValue(of({ data: data as any, paginacion: { pagina: 1, porPagina: 10, total: 3, totalPaginas: 1 } }));
     usuarios.activar.and.returnValue(of({ data: {} as any }));
     usuarios.desactivar.and.returnValue(of({}));
     usuarios.eliminar.and.returnValue(of({}));
     confirmar = jasmine.createSpy('confirmar').and.returnValue(of(true));
     notificaciones = jasmine.createSpyObj<NotificacionService>('NotificacionService', ['exito', 'error']);
-    const personas = opciones.fallanPersonas ? () => throwError(() => ({ status: 500 })) : () => of({ data: [] });
 
     TestBed.configureTestingModule({
       declarations: [UsuariosListComponent],
@@ -42,9 +39,6 @@ describe('UsuariosListComponent', () => {
       providers: [
         provideRouter([]),
         { provide: UsuariosService, useValue: usuarios },
-        { provide: ClientesService, useValue: { getClientes: personas } },
-        { provide: VendedoresService, useValue: { getVendedores: opciones.fallanPersonas ? personas : () => of({ data: [{ _id: 'v1', nombre: 'Ana', apellido: 'Gómez' }] }) } },
-        { provide: OperariosService, useValue: { getOperarios: personas } },
         { provide: AuthService, useValue: { getUsuarioId: () => 'u-admin' } },
         { provide: ConfirmacionService, useValue: { confirmar } },
         { provide: NotificacionService, useValue: notificaciones },
@@ -69,8 +63,8 @@ describe('UsuariosListComponent', () => {
     expect(filas()[2].textContent).toContain('Desactivado');
   });
 
-  it('sigue mostrando las cuentas si no se pueden traer las personas', () => {
-    montar({ fallanPersonas: true });
+  it('si el backend no encontró la persona vinculada, lo indica', () => {
+    montar({ sinNombrePerfil: true });
     expect(filas().length).toBe(3);
     expect(filas()[1].textContent).toContain('Perfil no encontrado');
   });
@@ -99,7 +93,7 @@ describe('UsuariosListComponent', () => {
     expect(usuarios.desactivar).toHaveBeenCalledWith('u-ana');
     expect(filas()[1].textContent).toContain('Desactivado');
     expect(notificaciones.exito).toHaveBeenCalled();
-    expect(usuarios.getUsuarios).toHaveBeenCalledTimes(1);
+    expect(usuarios.listar).toHaveBeenCalledTimes(1);
   });
 
   it('no desactiva si se cancela la confirmación', () => {
@@ -128,12 +122,14 @@ describe('UsuariosListComponent', () => {
     expect(componente.items[1].activo).toBeTrue();
   });
 
-  it('elimina una cuenta sin vínculo después de confirmar', () => {
+  it('elimina una cuenta sin vínculo después de confirmar y vuelve a pedir la página', () => {
     montar();
+    usuarios.listar.and.returnValue(of({ data: cuentas.slice(0, 2) as any, paginacion: { pagina: 1, porPagina: 10, total: 2, totalPaginas: 1 } }));
     boton(filas()[2], 'Eliminar').click();
     fixture.detectChanges();
 
     expect(usuarios.eliminar).toHaveBeenCalledWith('u-sin');
+    expect(usuarios.listar).toHaveBeenCalledTimes(2);
     expect(filas().length).toBe(2);
   });
 });

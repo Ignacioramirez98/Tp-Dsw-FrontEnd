@@ -5,6 +5,7 @@ import { Cliente } from '../../../../shared/models/cliente.model';
 import { Localidad } from '../../../../shared/models/localidad.model';
 import { ListadoBase } from '../../../../shared/ui/listado-base';
 import { AuthService } from '../../../../shared/services/auth.service';
+import { ConsultaListado } from '../../../../shared/models/listado.model';
 
 @Component({
   selector: 'app-clientes-list',
@@ -35,12 +36,10 @@ export class ClientesListComponent extends ListadoBase<Cliente> implements OnIni
   /** Filtro por localidad: lo resuelve el backend (GET /clientes?localidadId=...). */
   filtrarPorLocalidad(id: string): void {
     this.localidadId = id;
-    this.pagina = 1;
-    this.recargar();
+    this.irAPrimeraPagina();
   }
 
-  protected cargar$() { return this.servicio.getClientes({ localidadId: this.localidadId }); }
+  protected cargar$(consulta: ConsultaListado) { return this.servicio.listar(consulta, { localidadId: this.localidadId }); }
   protected eliminar$(id: string) { return this.servicio.deleteCliente(id); }
-  protected textoBuscable(c: Cliente) { return `${c.nombre} ${c.apellido} ${c.razon_social} ${c.dni} ${c.mail}`; }
   protected descripcion(c: Cliente) { return `al cliente ${c.nombre} ${c.apellido}`; }
 }

@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Servicio } from '../../shared/models/servicio.model.js';
 import { environment } from '../../../environments/environment';
+import { ConsultaListado, Listado } from '../../shared/models/listado.model';
+import { parametrosDeListado } from '../../shared/utils/parametros';
 
 @Injectable({
   providedIn: 'root'
@@ -12,6 +14,13 @@ export class ServiciosService {
   private apiUrl = `${environment.apiUrl}/servicios`; // URL de tu API
 
   constructor(private http: HttpClient) {}
+
+  /** Una página del listado (la búsqueda y la paginación las resuelve el backend). */
+  listar(consulta: ConsultaListado): Observable<Listado<Servicio>> {
+    return this.http.get<Listado<unknown>>(this.apiUrl, { params: parametrosDeListado(consulta) }).pipe(
+      map((r) => ({ ...r, data: (r.data ?? []).map((item) => this.normalizarServicio(item)) })),
+    );
+  }
 
   // Obtener todos los servicios desde la API
   // Filtros opcionales que resuelve el backend: descripcion, operarioId

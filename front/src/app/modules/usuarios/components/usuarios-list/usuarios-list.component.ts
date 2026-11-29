@@ -1,16 +1,12 @@
 import { Component, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, catchError, forkJoin, map, of } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { UsuariosService } from '../../usuario.service';
-import { ClientesService } from '../../../clientes/cliente.service';
-import { VendedoresService } from '../../../vendedores/vendedor.service';
-import { OperariosService } from '../../../operarios/operario.service';
 import { AuthService } from '../../../../shared/services/auth.service';
 import { ETIQUETA_ROL, Usuario } from '../../../../shared/models/usuario.model';
 import { ListadoBase } from '../../../../shared/ui/listado-base';
 import { mensajeDeErrorHttp } from '../../../../shared/utils/errores';
-
-type Persona = { _id: string; nombre: string; apellido: string };
+import { ConsultaListado, Listado } from '../../../../shared/models/listado.model';
 
 /** Fila del listado: la cuenta más el nombre de la persona a la que pertenece. */
 export interface UsuarioFila extends Usuario {
@@ -24,9 +20,6 @@ export interface UsuarioFila extends Usuario {
 })
 export class UsuariosListComponent extends ListadoBase<UsuarioFila> {
   private readonly usuarios = inject(UsuariosService);
-  private readonly clientes = inject(ClientesService);
-  private readonly vendedores = inject(VendedoresService);
-  private readonly operarios = inject(OperariosService);
   private readonly auth = inject(AuthService);
 
   protected readonly recurso = 'usuarios';
@@ -35,31 +28,20 @@ export class UsuariosListComponent extends ListadoBase<UsuarioFila> {
   readonly propioId = this.auth.getUsuarioId();
   cambiandoId: string | null = null;
 
-  protected cargar$(): Observable<{ data: UsuarioFila[] }> {
-    // Si fallan las listas de personas el listado igual se muestra, solo que sin el nombre del perfil
-    const vacio = of({ data: [] as Persona[] });
-    return forkJoin({
-      cuentas: this.usuarios.getUsuarios(),
-      clientes: this.clientes.getClientes().pipe(catchError(() => vacio)),
-      vendedores: this.vendedores.getVendedores().pipe(catchError(() => vacio)),
-      operarios: this.operarios.getOperarios().pipe(catchError(() => vacio)),
-    }).pipe(
-      map(({ cuentas, clientes, vendedores, operarios }) => {
-        const nombres = new Map<string, string>();
-        for (const p of [...clientes.data, ...vendedores.data, ...operarios.data]) {
-          nombres.set(p._id, `${p.apellido}, ${p.nombre}`);
-        }
-        const data = cuentas.data.map((u) => {
-          const perfilId = u.clienteId ?? u.vendedorId ?? u.operarioId;
-          return { ...u, perfil: perfilId ? (nombres.get(perfilId) ?? 'Perfil no encontrado') : '' };
-        });
-        return { data };
-      }),
+  /** Una página de cuentas; el backend ya trae el nombre de la persona vinculada (perfil). */
+  protected cargar$(consulta: ConsultaListado): Observable<Listado<UsuarioFila>> {
+    return this.usuarios.listar(consulta).pipe(
+      map((r) => ({
+        ...r,
+        data: r.data.map((u) => {
+          const tienePerfil = !!(u.clienteId ?? u.vendedorId ?? u.operarioId);
+          return { ...u, perfil: u.perfil ?? (tienePerfil ? 'Perfil no encontrado' : '') };
+        }),
+      })),
     );
   }
 
   protected eliminar$(id: string) { return this.usuarios.eliminar(id); }
-  protected textoBuscable(u: UsuarioFila) { return `${u.usuario} ${this.etiquetaRol[u.rol] ?? u.rol} ${u.perfil}`; }
   protected descripcion(u: UsuarioFila) { return `el usuario ${u.usuario}`; }
 
   esPropio(u: UsuarioFila): boolean {
@@ -102,7 +84,7 @@ export class UsuariosListComponent extends ListadoBase<UsuarioFila> {
         this.cambiandoId = null;
         // Se actualiza la fila en el lugar para no perder la búsqueda ni la página
         this.items = this.items.map((i) => (i._id === u._id ? { ...i, activo } : i));
-        this.aplicarFiltro();
+        this.actualizarVista();
         this.notificaciones.exito(`Se ${activo ? 'activó' : 'desactivó'} ${this.descripcion(u)}.`);
       },
       error: (err: HttpErrorResponse) => {

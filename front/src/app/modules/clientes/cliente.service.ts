@@ -3,6 +3,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Cliente } from '../../shared/models/cliente.model';
 import { environment } from '../../../environments/environment';
+import { ConsultaListado, Listado } from '../../shared/models/listado.model';
+import { parametrosDeListado } from '../../shared/utils/parametros';
 
 @Injectable({
   providedIn: 'root'
@@ -11,6 +13,11 @@ export class ClientesService {
   private apiUrl = `${environment.apiUrl}/clientes`;
 
   constructor(private http: HttpClient) {}
+
+  /** Una página del listado (la búsqueda y la paginación las resuelve el backend). */
+  listar(consulta: ConsultaListado, filtros: { localidadId?: string } = {}): Observable<Listado<Cliente>> {
+    return this.http.get<Listado<Cliente>>(this.apiUrl, { params: parametrosDeListado(consulta, filtros) });
+  }
 
   // Obtener todos los clientes desde la API
   // Filtros opcionales que resuelve el backend: apellido, dni, localidadId

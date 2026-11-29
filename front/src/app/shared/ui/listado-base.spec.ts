@@ -1,11 +1,12 @@
 import { Component } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { ListadoBase } from './listado-base';
 import { ConfirmacionService } from './confirmacion.service';
 import { NotificacionService } from './notificacion.service';
 import { MENSAJE_ERROR_SERVIDOR, MENSAJE_SIN_CONEXION } from '../utils/errores';
+import { ConsultaListado, Listado } from '../models/listado.model';
 
 interface Item {
   _id: string;
@@ -19,9 +20,8 @@ let eliminar: jasmine.Spy;
 @Component({ selector: 'app-listado-prueba', template: '', standalone: true })
 class ListadoPrueba extends ListadoBase<Item> {
   protected readonly recurso = 'pruebas';
-  protected cargar$(): Observable<{ data: Item[] }> { return cargar(); }
+  protected cargar$(consulta: ConsultaListado): Observable<Listado<Item>> { return cargar(consulta); }
   protected eliminar$(id: string): Observable<unknown> { return eliminar(id); }
-  protected textoBuscable(item: Item): string { return item.nombre; }
   protected descripcion(item: Item): string { return `la prueba ${item.nombre}`; }
 }
 
@@ -121,9 +121,11 @@ describe('ListadoBase (comportamiento común de los listados)', () => {
     const { fixture, listado } = montar();
     fixture.detectChanges();
 
+    cargar.and.returnValue(of({ data: [dos] })); // lo que devuelve el back después de borrar
     listado.confirmarEliminar(uno);
 
     expect(eliminar).toHaveBeenCalledOnceWith('1');
+    expect(cargar).toHaveBeenCalledTimes(2); // vuelve a pedir la página: entra el siguiente y se actualiza el total
     expect(listado.visibles.map((i) => i._id)).toEqual(['2']);
     expect(notificaciones.exito).toHaveBeenCalledOnceWith('Se eliminó la prueba Uno.');
   });
@@ -170,5 +172,59 @@ describe('ListadoBase (comportamiento común de los listados)', () => {
 
     expect(notificaciones.error).not.toHaveBeenCalled();
     expect(listado.eliminandoId).toBeNull();
+  });
+
+  it('pide al backend la primera página, sin búsqueda', () => {
+    const { fixture } = montar();
+    fixture.detectChanges();
+
+    expect(cargar).toHaveBeenCalledOnceWith({ pagina: 1, porPagina: 10, busqueda: undefined });
+  });
+
+  it('muestra el total y la cantidad de páginas que informa el backend', () => {
+    const { fixture, listado } = montar();
+    cargar.and.returnValue(of({ data: [uno, dos], paginacion: { pagina: 1, porPagina: 10, total: 23, totalPaginas: 3 } }));
+    fixture.detectChanges();
+
+    expect(listado.totalRegistros).toBe(23);
+    expect(listado.totalPaginas).toBe(3);
+  });
+
+  it('cambiar de página pide esa página', () => {
+    const { fixture, listado } = montar();
+    fixture.detectChanges();
+
+    listado.cambiarPagina(3);
+
+    expect(cargar).toHaveBeenCalledWith({ pagina: 3, porPagina: 10, busqueda: undefined });
+  });
+
+  it('la búsqueda espera a que el usuario deje de escribir y vuelve a la página 1', fakeAsync(() => {
+    const { fixture, listado } = montar();
+    fixture.detectChanges();
+    listado.cambiarPagina(2);
+    cargar.calls.reset();
+
+    listado.buscar('ju');
+    listado.buscar('juan ');
+    tick(299);
+    expect(cargar).not.toHaveBeenCalled();
+    tick(1);
+
+    expect(cargar).toHaveBeenCalledOnceWith({ pagina: 1, porPagina: 10, busqueda: 'juan' });
+  }));
+
+  it('si la página quedó vacía (se borró el último de la última página), pasa a la anterior', () => {
+    const { fixture, listado } = montar();
+    cargar.and.returnValues(
+      of({ data: [], paginacion: { pagina: 3, porPagina: 10, total: 20, totalPaginas: 2 } }),
+      of({ data: [uno, dos], paginacion: { pagina: 2, porPagina: 10, total: 20, totalPaginas: 2 } }),
+    );
+    listado.pagina = 3;
+    fixture.detectChanges();
+
+    expect(cargar.calls.mostRecent().args[0]).toEqual({ pagina: 2, porPagina: 10, busqueda: undefined });
+    expect(listado.pagina).toBe(2);
+    expect(listado.visibles.length).toBe(2);
   });
 });

@@ -3,6 +3,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Factura, FiltrosFactura } from '../../shared/models/factura.model';
 import { environment } from '../../../environments/environment';
+import { ConsultaListado, Listado } from '../../shared/models/listado.model';
+import { parametrosDeListado } from '../../shared/utils/parametros';
 
 /**
  * Consulta de facturas. Se emiten con `VentasService.facturar` y no se editan ni se borran.
@@ -12,6 +14,11 @@ import { environment } from '../../../environments/environment';
 export class FacturasService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/facturas`;
+
+  /** Una página del listado (la búsqueda y la paginación las resuelve el backend). */
+  listar(consulta: ConsultaListado, filtros: FiltrosFactura = {}): Observable<Listado<Factura>> {
+    return this.http.get<Listado<Factura>>(this.apiUrl, { params: parametrosDeListado(consulta, filtros) });
+  }
 
   /** Lista de facturas (la más nueva primero). Los filtros los resuelve el backend. */
   getFacturas(filtros: FiltrosFactura = {}): Observable<{ data: Factura[] }> {

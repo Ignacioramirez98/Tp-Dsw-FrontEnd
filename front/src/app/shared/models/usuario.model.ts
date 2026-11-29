@@ -11,6 +11,8 @@ export interface Usuario {
   clienteId: string | null;
   vendedorId: string | null;
   operarioId: string | null;
+  /** "Apellido, Nombre" de la persona vinculada (lo arma el backend en los listados). */
+  perfil?: string | null;
   createdAt?: string;
 }
 
