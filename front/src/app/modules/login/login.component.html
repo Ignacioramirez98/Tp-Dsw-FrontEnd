@@ -9,8 +9,14 @@
 
       <div class="mb-3">
         <label for="contraseña" class="form-label">Contraseña</label>
-        <input type="password" id="contraseña" [(ngModel)]="contrasena" name="contraseña" class="form-control"
-          required />
+        <div class="input-group">
+          <input [type]="verContrasena ? 'text' : 'password'" id="contraseña" [(ngModel)]="contrasena" name="contraseña"
+            class="form-control" autocomplete="current-password" required />
+          <button type="button" class="btn btn-outline-secondary" (click)="alternarContrasena()"
+            [attr.aria-label]="verContrasena ? 'Ocultar clave' : 'Mostrar clave'" [attr.aria-pressed]="verContrasena">
+            <i class="bi" [class.bi-eye]="!verContrasena" [class.bi-eye-slash]="verContrasena" aria-hidden="true"></i>
+          </button>
+        </div>
       </div>
 
       <div *ngIf="errorMessage" class="alert alert-danger" role="alert">
